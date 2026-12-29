@@ -801,7 +801,7 @@ color:#3b3126
 <!-- 株価 -->
 <div class="ext-carousel-slide">
 <section class="card ext-fin-card">
-<div class="ext-cal-header">マーケット指数<span class="ext-cal-sub" id="fin-updated">v17 取得中...</span></div>
+<div class="ext-cal-header">マーケット指数<span class="ext-cal-sub" id="fin-updated">v19 取得中...</span></div>
 <div class="fin-grid" id="fin-grid"></div>
 </section>
 </div>
@@ -3442,7 +3442,7 @@ var items=LIST.map(function(it){
   var el=document.createElement('div');el.className='fin-item';grid.appendChild(el);
   var o={symbol:it[0],name:it[1],el:el,due:0,has:false};
   message(o,'順番待ち');
-  try{var s=JSON.parse(localStorage.getItem('fin9_'+o.symbol));if(s){draw(o,s.v);o.due=slot(s.t);status.textContent='v17 保存データ';}}catch(e){}
+  try{var s=JSON.parse(localStorage.getItem('fin9_'+o.symbol));if(s){draw(o,s.v);o.due=slot(s.t);status.textContent='v19 保存データ';}}catch(e){}
   return o;
 });
 function message(o,text){
@@ -3485,10 +3485,10 @@ function next(){
     if(!err){
       draw(o,values);o.due=slot(now);
       try{localStorage.setItem('fin9_'+o.symbol,JSON.stringify({t:Date.now(),v:values}));}catch(e){}
-      status.textContent='v17 更新 '+t.getHours()+':'+('0'+t.getMinutes()).slice(-2);
+      status.textContent='v19 更新 '+t.getHours()+':'+('0'+t.getMinutes()).slice(-2);
     }else{
       if(!o.has) message(o,err);
-      status.textContent='v17 '+(j&&j.code===429?'回数制限中':'再試行中');
+      status.textContent='v19 '+(j&&j.code===429?'回数制限中':'再試行中');
       o.due=Date.now()+60000;
       if(j&&j.code===429) wait=/day/i.test(j.message)?3600000:65000;
     }
@@ -3629,6 +3629,12 @@ next();
     start();
   }
 
+  // 聞き間違いの直し方。['間違い', '正しい言葉'] の形で足してね
+  var FIXES = [['片野市', '交野市'], ['片野', '交野'], ['かたの市', '交野市']];
+  function fix(t) {
+    return FIXES.reduce(function (s, f) { return s.split(f[0]).join(f[1]); }, t);
+  }
+
   // 音声をGroqへ送り、文字を受け取る
   function transcribe(blob, model) {
     var fd = new FormData();
@@ -3637,12 +3643,12 @@ next();
     fd.append('language', 'ja');
     fd.append('temperature', '0');
     // 質問を手がかりとして渡して、聞き間違いを減らす
-    fd.append('prompt', 'スマートスピーカーの日本語の返事です。質問: ' + $('nest-user').textContent.slice(0, 100));
+    fd.append('prompt', 'スマートスピーカーの日本語の返事です。地名は大阪府交野市(かたのし)。質問: ' + $('nest-user').textContent.slice(0, 100));
     return fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + groqKey() }, body: fd })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (j.error) throw new Error(j.error.message);
-        return (j.text || '').trim();
+        return fix((j.text || '').trim());
       });
   }
 
@@ -3657,43 +3663,34 @@ next();
       ctx.createMediaStreamSource(stream).connect(an);
       var data = new Uint8Array(an.fftSize), chunks = [], mr = new MediaRecorder(stream);
       var began = Date.now(), lastSound = 0;
-      var busy = false, ended = false, lastSent = began, partial = '';
       var timer = setInterval(function () {
         an.getByteTimeDomainData(data);
         var max = 0;
         for (var i = 0; i < data.length; i++) max = Math.max(max, Math.abs(data[i] - 128) / 128);
         var now = Date.now();
         if (max > 0.03) lastSound = now;
-        // 3秒ごとに、そこまでの録音を文字にして表示する
-        if (lastSound && !busy && chunks.length && now - lastSent > 3000) {
-          busy = true; lastSent = now;
-          transcribe(new Blob(chunks, { type: mr.mimeType }), 'whisper-large-v3').then(function (t) {
-            if (!ended && state === 'capture' && t) { partial = t; show($('nest-answer'), t, true); }
-          }).catch(function () {}).then(function () { busy = false; });
-        }
-        // 声のあとに2.5秒静かになるか、15秒で終了
-        if (state !== 'capture' || now - began > 15000 || (lastSound && now - began > 4000 && now - lastSound > 2500)) {
+        // 声のあとに3.5秒静かになるか、25秒で終了
+        if (state !== 'capture' || now - began > 25000 || (lastSound && now - began > 4000 && now - lastSound > 3500)) {
           clearInterval(timer);
           mr.stop();
         }
       }, 100);
       mr.ondataavailable = function (e) { chunks.push(e.data); };
       mr.onstop = function () {
-        ended = true;
         stream.getTracks().forEach(function (t) { t.stop(); });
         ctx.close();
         if (state !== 'capture' || !lastSound) return finishReply('(聞き取れませんでした)');
-        if (!partial) show($('nest-answer'), '文字にしています…', true);
+        show($('nest-answer'), '文字にしています…', true);
         // 仕上げは録音全体を文字にする
         // 返事が来なくても、20秒で打ち切って閉じられるようにする
-        var limit = setTimeout(function () { finishReply(partial || '(時間切れです)'); }, 20000);
+        var limit = setTimeout(function () { finishReply('(時間切れです)'); }, 20000);
         transcribe(new Blob(chunks, { type: mr.mimeType }), 'whisper-large-v3').then(function (t) {
           clearTimeout(limit);
-          if (recording) finishReply(t || partial || '(聞き取れませんでした)');
+          if (recording) finishReply(t || '(聞き取れませんでした)');
         }).catch(function (e) {
           status('文字起こしエラー: ' + e.message);
           clearTimeout(limit);
-          if (recording) finishReply(partial || '(文字にできませんでした)');
+          if (recording) finishReply('(文字にできませんでした)');
         });
       };
       mr.start(500);
