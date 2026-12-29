@@ -3704,61 +3704,6 @@ next();
     try { localStorage.setItem('groq_key', key); status('キーを保存しました'); } catch (e) { status('キーを保存できません'); }
   });
 
-  // ---- 「今日/明日の天気」は全画面の予報を出す ----
-  var WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=34.788&longitude=135.680&timezone=Asia%2FTokyo&forecast_days=2' +
-    '&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code,precipitation_probability' +
-    '&daily=weather_code,temperature_2m_max,temperature_2m_min';
-  var wxBox = document.createElement('div'), wxTimer = 0, wxSeq = 0;
-  wxBox.style.cssText = 'display:none;position:fixed;left:0;top:0;right:0;bottom:0;z-index:9800;background:#101418;color:#fff;padding:3vh 3vw;overflow:auto;font-family:sans-serif';
-  document.body.appendChild(wxBox);
-  wxBox.onclick = function () { closeWeather(); };
-
-  function closeWeather() { wxSeq++; clearTimeout(wxTimer); wxBox.style.display = 'none'; }
-
-  // 0=今日、1=明日。天気の質問でなければ null
-  function weatherDay(q) {
-    if (!/天気|てんき/.test(q) || /明後日|あさって|週間|昨日/.test(q)) return null;
-    return /明日|あした|あす/.test(q) ? 1 : 0;
-  }
-  function wxName(c) {
-    if (c === 0) return ['☀', '快晴'];
-    if (c <= 2) return ['🌤', '晴れ'];
-    if (c === 3) return ['☁', 'くもり'];
-    if (c <= 48) return ['🌫', '霧'];
-    if (c <= 67 || (c >= 80 && c <= 82)) return ['☔', '雨'];
-    if (c <= 86) return ['⛄', '雪'];
-    return ['⚡', '雷雨'];
-  }
-  function showWeather(day) {
-    var seq = ++wxSeq, title = (day ? '明日' : '今日') + 'の天気（交野市）';
-    clearTimeout(wxTimer);
-    wxBox.style.display = 'block';
-    wxBox.textContent = title + ' を読み込んでいます…';
-    wxTimer = setTimeout(closeWeather, 30000);
-    fetch(WX_URL).then(function (r) { return r.json(); }).then(function (j) {
-      if (seq !== wxSeq) return;
-      var d = j.daily, h = j.hourly, date = d.time[day], now = j.current.time.slice(0, 13);
-      var head = day ? wxName(d.weather_code[1]) : wxName(j.current.weather_code);
-      var main = day
-        ? head[0] + ' ' + head[1] + '　最高' + Math.round(d.temperature_2m_max[1]) + '° / 最低' + Math.round(d.temperature_2m_min[1]) + '°'
-        : 'いま ' + head[0] + ' ' + head[1] + '　' + Math.round(j.current.temperature_2m) + '°';
-      var cells = h.time.map(function (t, i) {
-        if (t.slice(0, 10) !== date || (!day && t.slice(0, 13) <= now)) return '';
-        var w = wxName(h.weather_code[i]);
-        return '<div style="background:#1f2833;border-radius:12px;padding:1.2vh 0;text-align:center">' +
-          '<div style="font-size:2.2vw">' + Number(t.slice(11, 13)) + '時</div>' +
-          '<div style="font-size:4vw" title="' + w[1] + '">' + w[0] + '</div>' +
-          '<div style="font-size:2.6vw">' + Math.round(h.temperature_2m[i]) + '°</div>' +
-          '<div style="font-size:1.8vw;color:#8ab4f8">降水' + h.precipitation_probability[i] + '%</div></div>';
-      }).join('');
-      wxBox.innerHTML = '<div style="font-size:3vw;color:#aab4c0">' + title + '</div>' +
-        '<div style="font-size:5vw;margin:2vh 0">' + main + '</div>' +
-        '<div style="display:grid;grid-template-columns:repeat(8,1fr);grid-gap:1vw">' + (cells || '今日の予報はここまでだよ') + '</div>';
-    }).catch(function () {
-      if (seq === wxSeq) wxBox.textContent = '天気を取得できませんでした';
-    });
-  }
-
   function handle(index, text, isFinal) {
     lastIndex = index;
     if (recording) return;
@@ -3782,9 +3727,6 @@ next();
       if (isFinal) {
         userIndex = index; userRaw = closedRaw = text;
         state = 'reply';
-        var day = weatherDay(command);
-        if (day !== null) { close(); showWeather(day); return; }
-        closeWeather();
         if (groqKey()) recordReply();
       }
     } else {
@@ -3873,10 +3815,10 @@ next();
   $('nest-test').onclick = function () {
     close(); open(); demo = true;
     function later(ms, fn) { demoTimers.push(setTimeout(fn, ms)); }
-    later(700, function () { show($('nest-user'), '明日の天気', true); bump(); });
-    later(1600, function () { show($('nest-user'), '明日の天気を教えて', false); bump(); });
-    later(2800, function () { showReply('明日は晴れのち', true); bump(); });
-    later(4000, function () { showReply('明日は晴れのちくもり、最高気温は12度の予想です。', false); bump(); });
+    later(700, function () { show($('nest-user'), '今日の予定', true); bump(); });
+    later(1600, function () { show($('nest-user'), '今日の予定を教えて', false); bump(); });
+    later(2800, function () { showReply('今日は特に', true); bump(); });
+    later(4000, function () { showReply('今日は特に予定はありません。', false); bump(); });
   };
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) { start(); keepAwake(); }
