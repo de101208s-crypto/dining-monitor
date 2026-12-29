@@ -801,7 +801,7 @@ color:#3b3126
 <!-- 株価 -->
 <div class="ext-carousel-slide">
 <section class="card ext-fin-card">
-<div class="ext-cal-header">マーケット指数<span class="ext-cal-sub" id="fin-updated">v19 取得中...</span></div>
+<div class="ext-cal-header">マーケット指数<span class="ext-cal-sub" id="fin-updated">v20 取得中...</span></div>
 <div class="fin-grid" id="fin-grid"></div>
 </section>
 </div>
@@ -3442,7 +3442,7 @@ var items=LIST.map(function(it){
   var el=document.createElement('div');el.className='fin-item';grid.appendChild(el);
   var o={symbol:it[0],name:it[1],el:el,due:0,has:false};
   message(o,'順番待ち');
-  try{var s=JSON.parse(localStorage.getItem('fin9_'+o.symbol));if(s){draw(o,s.v);o.due=slot(s.t);status.textContent='v19 保存データ';}}catch(e){}
+  try{var s=JSON.parse(localStorage.getItem('fin9_'+o.symbol));if(s){draw(o,s.v);o.due=slot(s.t);status.textContent='v20 保存データ';}}catch(e){}
   return o;
 });
 function message(o,text){
@@ -3485,10 +3485,10 @@ function next(){
     if(!err){
       draw(o,values);o.due=slot(now);
       try{localStorage.setItem('fin9_'+o.symbol,JSON.stringify({t:Date.now(),v:values}));}catch(e){}
-      status.textContent='v19 更新 '+t.getHours()+':'+('0'+t.getMinutes()).slice(-2);
+      status.textContent='v20 更新 '+t.getHours()+':'+('0'+t.getMinutes()).slice(-2);
     }else{
       if(!o.has) message(o,err);
-      status.textContent='v19 '+(j&&j.code===429?'回数制限中':'再試行中');
+      status.textContent='v20 '+(j&&j.code===429?'回数制限中':'再試行中');
       o.due=Date.now()+60000;
       if(j&&j.code===429) wait=/day/i.test(j.message)?3600000:65000;
     }
@@ -3704,6 +3704,89 @@ next();
     try { localStorage.setItem('groq_key', key); status('キーを保存しました'); } catch (e) { status('キーを保存できません'); }
   });
 
+  // ---- 「今日/明日の天気」：スマートディスプレイ風の全画面表示 ----
+  var WX_URL = 'https://api.open-meteo.com/v1/forecast?latitude=34.788&longitude=135.680&timezone=Asia%2FTokyo&forecast_days=2' +
+    '&current=temperature_2m,weather_code&hourly=temperature_2m,weather_code,precipitation_probability' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max';
+  var wxBox = document.createElement('div'), wxTimer = 0, wxSeq = 0;
+  wxBox.style.cssText = 'display:none;position:fixed;inset:0;z-index:9800;color:#fff;overflow:hidden;font-family:Arial,"Noto Sans JP",sans-serif;cursor:pointer; padding:clamp(8px,2.2vmin,24px)';
+  document.body.appendChild(wxBox);
+  wxBox.onclick = function (e) { if (e.target.closest && e.target.closest('.wx-close')) return closeWeather(); closeWeather(); };
+
+  function closeWeather() { wxSeq++; clearTimeout(wxTimer); wxBox.style.display = 'none'; }
+
+  // 0=今日、1=明日。天気の質問でなければ null
+  function weatherDay(q) {
+    if (!/天気|てんき/.test(q) || /明後日|あさって|週間|昨日/.test(q)) return null;
+    return /明日|あした|あす/.test(q) ? 1 : 0;
+  }
+  function wxName(c) {
+    if (c === 0) return ['☀', '快晴'];
+    if (c <= 2) return ['🌤', '晴れ'];
+    if (c === 3) return ['☁', 'くもり'];
+    if (c <= 48) return ['🌫', '霧'];
+    if (c <= 67 || (c >= 80 && c <= 82)) return ['☔', '雨'];
+    if (c <= 86) return ['❄', '雪'];
+    return ['⚡', '雷雨'];
+  }
+  function showWeather(day) {
+    var seq = ++wxSeq, title = (day ? '明日' : '今日') + 'の天気';
+    clearTimeout(wxTimer);
+    wxBox.style.display = 'block';
+    wxBox.innerHTML = '<div class="wx-loading">天気予報を読み込んでいます…</div>';
+    wxTimer = setTimeout(closeWeather, 35000);
+    fetch(WX_URL).then(function (r) { if (!r.ok) throw new Error('network'); return r.json(); }).then(function (j) {
+      if (seq !== wxSeq) return;
+      var d = j.daily, h = j.hourly, date = d.time[day], code = day ? d.weather_code[1] : j.current.weather_code;
+      var condition = wxName(code), max = Math.round(d.temperature_2m_max[day]), min = Math.round(d.temperature_2m_min[day]);
+      var rain = d.precipitation_probability_max ? d.precipitation_probability_max[day] : null;
+      var dateObj = new Date(date + 'T00:00:00+09:00');
+      var dateLabel = (dateObj.getMonth() + 1) + '月' + dateObj.getDate() + '日（' + '日月火水木金土'[dateObj.getDay()] + '）';
+      var mainTemp = day ? max : Math.round(j.current.temperature_2m);
+      var subline = day
+        ? '最高 ' + max + '°　最低 ' + min + '°' + (rain == null ? '' : '　降水確率 ' + rain + '%')
+        : '最高 ' + max + '°　最低 ' + min + '°' + (rain == null ? '' : '　降水確率 ' + rain + '%');
+      var nowHour = Number(j.current.time.slice(11, 13));
+      var hours = [];
+      h.time.forEach(function (t, i) {
+        if (t.slice(0, 10) !== date) return;
+        var hour = Number(t.slice(11, 13));
+        if (!day && hour < nowHour) return;
+        if (hours.length >= 8) return;
+        hours.push({ hour: hour, temp: Math.round(h.temperature_2m[i]), code: h.weather_code[i], rain: h.precipitation_probability[i] });
+      });
+      var hourlyHtml = hours.map(function (v) {
+        var w = wxName(v.code);
+        return '<div class="wx-hour">' +
+          '<div class="wx-hour-temp">' + v.temp + '°</div>' +
+          '<div class="wx-hour-icon" title="' + w[1] + '">' + w[0] + '</div>' +
+          '<div class="wx-hour-time">' + (v.hour === nowHour && !day ? '今' : String(v.hour).padStart(2, '0') + ':00') + '</div>' +
+          '<div class="wx-hour-rain">' + (v.rain == null ? '' : v.rain + '%') + '</div></div>';
+      }).join('');
+      var tone = code === 0 || code <= 2 ? 'sunny' : code <= 3 ? 'cloudy' : 'rainy';
+      wxBox.innerHTML = '<style>' +
+        '#weatherScreen{position:absolute;inset:0;padding:clamp(16px,4.5vmin,54px) clamp(18px,4.5vw,64px) clamp(28px,5vmin,56px);display:flex;flex-direction:column;justify-content:space-between;gap:clamp(14px,3vmin,30px);background:linear-gradient(145deg,#11c6df 0%,#08a9d0 48%,#1679bd 100%);border-radius:clamp(14px,2.4vmin,28px);}' +
+        '#weatherScreen.cloudy{background:linear-gradient(145deg,#858d96,#59636f 65%,#414b57)}' +
+        '#weatherScreen.rainy{background:linear-gradient(145deg,#647f9d,#405b79 65%,#263e5b)}' +
+        '.wx-head{display:flex;justify-content:space-between;align-items:flex-start;gap:clamp(12px,3vw,36px);min-height:0}.wx-place{font-size:clamp(20px,3.2vw,36px);font-weight:600}.wx-date{font-size:clamp(12px,1.5vw,18px);opacity:.82;margin-top:5px}.wx-summary{font-size:clamp(15px,2vw,23px);margin-top:8px}.wx-range{font-size:clamp(12px,1.4vw,17px);opacity:.82;margin-top:7px}.wx-main{text-align:right;white-space:nowrap;font-size:clamp(54px,9.5vw,108px);font-weight:300;letter-spacing:-4px;line-height:1;flex-shrink:0}.wx-main small{font-size:.38em;vertical-align:top;letter-spacing:0}.wx-hourly{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(5px,1.2vw,14px);align-items:stretch;padding:clamp(12px,2.2vmin,24px) 4px 2px;border-top:1px solid rgba(255,255,255,.28);min-height:0}.wx-hour{min-width:0;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:clamp(5px,1.2vmin,13px)}.wx-hour-temp{font-size:clamp(14px,2.1vw,25px);font-weight:500}.wx-hour-icon{font-size:clamp(22px,3.2vw,40px);height:1.25em;line-height:1.2}.wx-hour-time{font-size:clamp(10px,1.35vw,16px);opacity:.9}.wx-hour-rain{font-size:clamp(9px,1.15vw,14px);opacity:.75;min-height:1em}.wx-close{position:absolute;right:clamp(18px,3vw,38px);bottom:clamp(10px,2vmin,20px);border:0;background:rgba(0,0,0,.18);color:#fff;border-radius:20px;padding:6px 13px;font-size:12px;opacity:.65}.wx-loading{padding:10vh 5vw;font-size:clamp(17px,2.4vw,24px)}' +
+        '@media (max-aspect-ratio: 5/4){#weatherScreen{padding:clamp(18px,4vmin,34px) clamp(16px,4vw,30px) clamp(34px,6vmin,48px)}.wx-head{gap:10px}.wx-main{font-size:clamp(48px,12vw,82px);letter-spacing:-2px}.wx-hourly{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));row-gap:clamp(10px,2vmin,18px)}.wx-hour{gap:clamp(3px,.8vmin,8px)}.wx-hour-temp{font-size:clamp(14px,3vw,21px)}.wx-hour-icon{font-size:clamp(20px,4vw,30px)}.wx-hour-time{font-size:clamp(10px,2vw,13px)}}' +
+        '@media (max-height:420px) and (min-aspect-ratio:5/4){#weatherScreen{padding:12px 24px 28px;gap:8px}.wx-place{font-size:20px}.wx-summary{margin-top:3px}.wx-hourly{padding-top:8px}.wx-hour{gap:3px}.wx-hour-icon{font-size:22px}}' +
+        '</style><section id="weatherScreen" class="' + tone + '">' +
+        '<div class="wx-head"><div><div class="wx-place">交野市</div><div class="wx-date">' + title + '・' + dateLabel + '</div><div class="wx-summary">' + condition[1] + '</div><div class="wx-range">' + subline + '</div></div>' +
+        '<div class="wx-main">' + mainTemp + '<small>°C</small></div></div>' +
+        '<div class="wx-hourly">' + (hourlyHtml || '<div>時間別予報はありません</div>') + '</div></section>' +
+        '<button class="wx-close" type="button">自動で閉じます</button>';
+      clearTimeout(wxTimer);
+      wxTimer = setTimeout(closeWeather, 25000);
+    }).catch(function () {
+      if (seq === wxSeq) {
+        wxBox.innerHTML = '<div class="wx-loading">天気を取得できませんでした。</div>';
+        clearTimeout(wxTimer);
+        wxTimer = setTimeout(closeWeather, 8000);
+      }
+    });
+  }
+
   function handle(index, text, isFinal) {
     lastIndex = index;
     if (recording) return;
@@ -3727,6 +3810,9 @@ next();
       if (isFinal) {
         userIndex = index; userRaw = closedRaw = text;
         state = 'reply';
+        var day = weatherDay(command);
+        if (day !== null) { close(); showWeather(day); return; }
+        closeWeather();
         if (groqKey()) recordReply();
       }
     } else {
