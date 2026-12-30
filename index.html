@@ -55,7 +55,7 @@ justify-content:center
 }
 .clock-page{padding:18px}
 .video-page{position:relative;background:#000}
-.video-page img{position:absolute;width:100%;height:100%;object-fit:contain}
+.video-page img{position:absolute;width:100%;height:100%;object-fit:cover}
 .video-message{font-size:14px;color:rgba(255,255,255,.6)}
 
 .clock-time{
@@ -3438,19 +3438,57 @@ extStopAutoScroll();
 
 );
 
-// タップで全画面 / もう一度タップで解除(ニュースのリンク・ドットをタップしたときは何もしない)
-document.addEventListener("click", function(e){
-if(e.target.closest && (e.target.closest("a") || e.target.closest(".ext-carousel-dots"))) return;
-var el = document.documentElement;
-var isFull = document.fullscreenElement || document.webkitFullscreenElement;
-if(!isFull){
-var req = el.requestFullscreen || el.webkitRequestFullscreen;
-if(req) req.call(el).catch(function(err){ console.error(err); });
-}else{
-var exit = document.exitFullscreen || document.webkitExitFullscreen;
-if(exit) exit.call(document);
-}
+// タップで全画面。解除は時計を2秒長押し
+(function(){
+var page=document.querySelector(".clock-page"),timer=0,x=0,y=0,skip=false;
+function isFull(){return document.fullscreenElement||document.webkitFullscreenElement;}
+function cancel(){clearTimeout(timer);}
+page.addEventListener("pointerdown",function(e){
+skip=false;x=e.clientX;y=e.clientY;cancel();
+timer=setTimeout(function(){
+if(!isFull())return;
+skip=true;
+var exit=document.exitFullscreen||document.webkitExitFullscreen;
+if(exit)exit.call(document);
+},2000);
 });
+page.addEventListener("pointermove",function(e){if(Math.abs(e.clientX-x)>15||Math.abs(e.clientY-y)>15)cancel();});
+["pointerup","pointercancel","pointerleave"].forEach(function(n){page.addEventListener(n,cancel);});
+page.addEventListener("contextmenu",function(e){e.preventDefault();});
+document.addEventListener("click",function(e){
+if(skip){skip=false;return;}
+if(e.target.closest&&(e.target.closest("a")||e.target.closest(".ext-carousel-dots")))return;
+var el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen;
+if(!isFull()&&req){var p=req.call(el);if(p&&p.catch)p.catch(function(err){console.error(err);});}
+});
+})();
+
+/* ニュースを左右スワイプ・ドラッグ・ホイールで送る */
+(function(){
+var view=document.getElementById("newsView"),sx=null,sy=0,moved=false,last=0;
+function step(d){
+var n=document.querySelectorAll(".news-item").length;
+if(!n)return;
+newsIndex=(newsIndex+d+n)%n;
+updateNewsPosition();
+startNewsRotation(n);
+}
+view.style.touchAction="none";
+view.addEventListener("pointerdown",function(e){sx=e.clientX;sy=e.clientY;moved=false;});
+window.addEventListener("pointerup",function(e){
+if(sx===null)return;
+var dx=e.clientX-sx,dy=e.clientY-sy;sx=null;
+if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)){moved=true;step(dx<0?1:-1);}
+});
+window.addEventListener("pointercancel",function(){sx=null;});
+view.addEventListener("click",function(e){if(moved){e.preventDefault();e.stopPropagation();moved=false;}},true);
+view.addEventListener("dragstart",function(e){e.preventDefault();});
+view.addEventListener("wheel",function(e){
+e.preventDefault();
+var now=Date.now();if(now-last<400)return;last=now;
+step((e.deltaX||e.deltaY)>0?1:-1);
+},{passive:false});
+})();
 
 </script>
 
@@ -3585,14 +3623,14 @@ next();
   var CONFIG = { replyMs: 10000 /* 表示し終えてから消すまでの時間(ミリ秒) */, silenceMs: 12000, storageKey: 'nest-enabled' };
   // 誤認識が多い言い方は、ここに足してね
   // 「Google」だけでも反応(前の OK や ねえ は、あれば一緒に取り除く)
-  var WAKE = /(?:(?:[oOｏＯ][kKｋＫ](?:ay)?|オッ?ケー?|おっ?けー?|オーケー?|おーけー?|ねぇ|ねえ|ヘイ|[hH]ey)[\s、,。]*)?(?:[gGｇＧ][oO]{2}[gG][lL][eE]|グー?グル|ぐー?ぐる)[\s、,。!！?？]*/i;
+  var WAKE = /(?:(?:[oOｏＯ][kKｋＫ](?:ay)?|オッ?ケー?|おっ?けー?|オーケー?|おーけー?|ねぇ|ねえ|ヘイ|[hH]ey)[\s、,。]*)?(?:[gGｇＧ][oO]{2}[gG][lL][eE]|グー?グル|ぐー?ぐる|ゴーグル|ごーぐる)[\s、,。!！?？]*/i;
   var heard = 'まだ何も聞き取れていません';
 
   function $(id) { return document.getElementById(id); }
   var root = $('nest-root'), label = $('nest-label');
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-  var enabled = false, running = false, rec = null, retryMs = 300, restartTimer = 0;
+  var enabled = false, running = false, rec = null, retryMs = 100, restartTimer = 0, settleTimer = 0;
   var state = 'idle';           // idle / user / reply
   var userIndex = -1, userRaw = '', parts = {}, committed = '';
   var lastIndex = -1, ignoreUpTo = -1, closedRaw = '';
@@ -3623,6 +3661,7 @@ next();
   }
   function close() {
     state = 'idle';
+    clearTimeout(settleTimer);
     ignoreUpTo = lastIndex;
     demo = false;
     demoTimers.forEach(clearTimeout); demoTimers = [];
@@ -3756,11 +3795,17 @@ next();
       var command = (m ? text.slice(m.index + m[0].length) : text).trim();
       if (!command) return;
       show($('nest-user'), command, !isFinal);
-      if (isFinal) {
+      // 確定が来なくても、2秒変化がなければ入力を確定する
+      var commit = function () {
+        clearTimeout(settleTimer);
+        if (state !== 'user') return;
+        show($('nest-user'), command, false);
         userIndex = index; userRaw = closedRaw = text;
         state = 'reply';
         if (groqKey()) recordReply();
-      }
+      };
+      clearTimeout(settleTimer);
+      if (isFinal) commit(); else settleTimer = setTimeout(commit, 2000);
     } else {
       if (index === userIndex) return;
       if (userRaw && text.indexOf(userRaw) === 0) text = text.slice(userRaw.length);
@@ -3790,7 +3835,7 @@ next();
       userRaw = closedRaw = '';
     };
     rec.onresult = function (e) {
-      retryMs = 300;
+      retryMs = 100;
       if (demo) return;
       heard = e.results[e.results.length - 1][0].transcript;
       status('聞き取り中');
