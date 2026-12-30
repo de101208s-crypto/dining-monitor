@@ -36,13 +36,27 @@ left:12px;
 top:12px;
 width:67%;
 height:55%;
-padding:18px;
+overflow-x:hidden;
+overflow-y:auto;
+scroll-snap-type:y mandatory;
+overscroll-behavior:contain;
+scrollbar-width:none;
+background:radial-gradient(circle at 50% 40%,#232323 0%,#111 70%)
+}
+.clock-card::-webkit-scrollbar{display:none}
+.clock-page,
+.video-page{
+height:100%;
+scroll-snap-align:start;
 display:flex;
 flex-direction:column;
 align-items:center;
-justify-content:center;
-background:radial-gradient(circle at 50% 40%,#232323 0%,#111 70%)
+justify-content:center
 }
+.clock-page{padding:18px}
+.video-page{position:relative;background:#000}
+.video-page img{position:absolute;width:100%;height:100%;object-fit:contain}
+.video-message{font-size:14px;color:rgba(255,255,255,.6)}
 
 .clock-time{
 display:grid;
@@ -673,7 +687,9 @@ color:#3b3126
 
 <div class="dashboard">
 
-<section class="card clock-card">
+<section class="card clock-card" id="clockCard">
+
+<div class="clock-page">
 
 <div class="clock-time">
 
@@ -691,6 +707,13 @@ color:#3b3126
 
 <div class="clock-date" id="clockDate">
 ----年--月--日(-)
+</div>
+
+</div>
+
+<div class="video-page">
+<div class="video-message" id="videoMessage">映像に接続中…</div>
+<img id="bsVideo" alt="BlueStacksの映像" hidden>
 </div>
 
 </section>
@@ -3876,5 +3899,30 @@ next();
 </script>
 <!-- ▲▲ ここまで ▲▲ -->
 
+<script>
+/* 時計を下にスクロールすると出るBlueStacks映像 */
+(function(){
+var VIDEO_URL="http://192.168.68.62:8182/video";
+var card=document.getElementById("clockCard"),img=document.getElementById("bsVideo"),
+msg=document.getElementById("videoMessage"),active=false,timer=0;
+function connect(){img.src=VIDEO_URL+"?t="+Date.now();img.hidden=false;}
+function update(){
+var show=card.scrollTop>card.clientHeight/2&&!document.hidden;
+if(show===active)return;
+active=show;clearTimeout(timer);
+if(show){msg.textContent="映像に接続中…";connect();}
+else{img.hidden=true;img.removeAttribute("src");}
+}
+img.onerror=function(){
+if(!active)return;
+img.hidden=true;msg.textContent="映像につながりません。PCのサーバーと、Chromeのローカルネットワーク許可を確認してね";
+clearTimeout(timer);timer=setTimeout(connect,3000);
+};
+card.addEventListener("scroll",update,{passive:true});
+document.addEventListener("visibilitychange",update);
+})();
+</script>
+
 </body>
 </html>
+
