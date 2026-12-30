@@ -3674,7 +3674,7 @@ next();
       .then(function (j) {
         if (j.error) throw new Error(j.error.message);
         // 声ではないと判定された部分は捨てる
-        var text = j.segments ? j.segments.filter(function (g) { return g.no_speech_prob < 0.6; })
+        var text = j.segments ? j.segments.filter(function (g) { return g.no_speech_prob < 0.85; })
           .map(function (g) { return g.text; }).join('') : (j.text || '');
         return fix(text.trim());
       });
@@ -3686,7 +3686,7 @@ next();
     clearTimeout(silenceTimer); clearTimeout(replyTimer); clearTimeout(restartTimer);
     show($('nest-answer'), '返事を聞いています…', true);
     if (rec) rec.abort();
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(function (stream) {
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }).then(function (stream) {
       var Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx(), an = ctx.createAnalyser();
       ctx.createMediaStreamSource(stream).connect(an);
       var data = new Uint8Array(an.fftSize), chunks = [], mr = new MediaRecorder(stream);
@@ -3699,9 +3699,9 @@ next();
         // 部屋の静けさに合わせて、声とみなす大きさを決める(小さい声も拾う)
         floor = Math.min(floor, max);
         peak = Math.max(peak, max);
-        if (max > Math.max(0.012, floor * 2.5)) lastSound = now;
-        // 声のあとに2秒静かになるか、声がないまま8秒、最長60秒で終了
-        if (state !== 'capture' || now - began > 60000 || (!lastSound && now - began > 8000) || (lastSound && now - began > 3000 && now - lastSound > 2000)) {
+        if (max > Math.max(0.01, floor * 1.8)) lastSound = now;
+        // 返事を待つ間があるので最低8秒は録音。そのあと4秒静かになるか、声がないまま15秒、最長60秒で終了
+        if (state !== 'capture' || now - began > 60000 || (!lastSound && now - began > 15000) || (lastSound && now - began > 8000 && now - lastSound > 4000)) {
           clearInterval(timer);
           mr.stop();
         }
@@ -3711,7 +3711,7 @@ next();
         stream.getTracks().forEach(function (t) { t.stop(); });
         ctx.close();
         // ほぼ無音なら送らない(無音から勝手な文ができるのを防ぐ)
-        if (state !== 'capture' || (!lastSound && peak < 0.02)) return finishReply('(返事はありませんでした)');
+        if (state !== 'capture' || (!lastSound && peak < 0.01)) return finishReply('(返事はありませんでした)');
         show($('nest-answer'), '文字にしています…', true);
         // 仕上げは録音全体を文字にする
         // 返事が来なくても、20秒で打ち切って閉じられるようにする
@@ -3925,4 +3925,3 @@ document.addEventListener("visibilitychange",update);
 
 </body>
 </html>
-
