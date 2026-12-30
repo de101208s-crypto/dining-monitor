@@ -810,11 +810,11 @@ animation:nhDotListen 1.15s ease-in-out infinite;
 gap:5px;
 }
 .nh-dots-row.speaking .nh-dot{
-width:5px;
-height:8px;
-border-radius:4px;
+width:7px;
+height:9px;
+border-radius:999px;
 transform-origin:center;
-animation:nhWaveform 0.82s cubic-bezier(.45,0,.55,1) infinite;
+animation:nhWaveform 0.9s cubic-bezier(.45,0,.55,1) infinite;
 }
 .nh-dots-row.speaking .nh-dot:nth-child(2){animation-delay:0.13s}
 .nh-dots-row.speaking .nh-dot:nth-child(3){animation-delay:0.26s}
@@ -832,11 +832,12 @@ animation:nhDotPulse 1.05s ease-in-out infinite;
 50%{transform:translateY(-5px) scale(1.12);opacity:1}
 }
 @keyframes nhWaveform{
-0%,100%{height:7px;transform:translateY(0) scaleX(1);opacity:.72}
-18%{height:19px;transform:translateY(-2px) scaleX(1.08);opacity:1}
-38%{height:11px;transform:translateY(2px) scaleX(.92);opacity:.88}
-58%{height:27px;transform:translateY(-1px) scaleX(1.12);opacity:1}
-78%{height:13px;transform:translateY(2px) scaleX(.96);opacity:.86}
+0%,100%{height:8px;transform:translateY(0) scaleX(.9);opacity:.72}
+16%{height:18px;transform:translateY(-2px) scaleX(1.05);opacity:1}
+32%{height:11px;transform:translateY(2px) scaleX(.95);opacity:.88}
+50%{height:27px;transform:translateY(-1px) scaleX(1.18);opacity:1}
+68%{height:15px;transform:translateY(1px) scaleX(.98);opacity:.9}
+84%{height:22px;transform:translateY(-2px) scaleX(1.08);opacity:1}
 }
 @keyframes nhDotPulse{
 0%,100%{transform:scale(0.92);opacity:0.68}
@@ -3840,6 +3841,7 @@ var isRecognizing=false;
 var isOverlayVisible=false;
 var wakeSessionActive=false;
 var hideTimer=null;
+var transcriptSilenceTimer=null;
 var closeAnimTimer=null;
 var restartTimer=null;
 var userStopped=false;
@@ -3875,6 +3877,7 @@ scheduleHide(10000);
 
 function hideOverlay(){
 clearTimeout(hideTimer);
+clearTimeout(transcriptSilenceTimer);
 clearTimeout(closeAnimTimer);
 if(!isOverlayVisible)return;
 isOverlayVisible=false;
@@ -3901,10 +3904,20 @@ hideOverlay();
 function updateTranscript(text,isInterim){
 var clean=(text||'').trim();
 if(!clean)return;
+clearTimeout(transcriptSilenceTimer);
 transcriptEl.textContent=clean;
 transcriptEl.classList.toggle('interim',!!isInterim);
 setDotsMode(isInterim?'speaking':'finishing');
-scheduleHide(isInterim?12000:15000);
+if(isInterim){
+/* 音声入力が3秒途切れたら入力終了と判定 */
+transcriptSilenceTimer=setTimeout(function(){
+setDotsMode('finishing');
+scheduleHide(15000);
+},3000);
+scheduleHide(18000);
+}else{
+scheduleHide(18000);
+}
 }
 
 function isWakeWordFragment(value){
