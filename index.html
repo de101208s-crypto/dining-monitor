@@ -3730,6 +3730,7 @@ next();
       ctx.createMediaStreamSource(stream).connect(an);
       var data = new Uint8Array(an.fftSize), chunks = [], mr = new MediaRecorder(stream);
       var began = Date.now(), lastSound = 0, floor = 1, peak = 0;
+      var partial = '', sending = false, nextSend = began + 3000, sentSound = 0;
       var timer = setInterval(function () {
         an.getByteTimeDomainData(data);
         var max = 0;
@@ -3739,6 +3740,18 @@ next();
         floor = Math.min(floor, max);
         peak = Math.max(peak, max);
         if (max > Math.max(0.01, floor * 1.8)) lastSound = now;
+        // 途中の文字起こし(約4秒ごと。無料枠の回数制限を超えない間隔)
+        if (state === 'capture' && !sending && now >= nextSend && lastSound > sentSound && chunks.length) {
+          sending = true; sentSound = lastSound; nextSend = now + 4000;
+          transcribe(new Blob(chunks, { type: mr.mimeType }), 'whisper-large-v3-turbo').then(function (t) {
+            sending = false;
+            // 録音が終わったあとに届いた途中結果は使わない
+            if (t && state === 'capture' && mr.state === 'recording') { partial = t; show($('nest-answer'), t, true); }
+          }).catch(function (e) {
+            sending = false; nextSend = Date.now() + 15000;
+            status('途中の文字起こしエラー: ' + e.message);
+          });
+        }
         // 返事を待つ間があるので最低8秒は録音。そのあと4秒静かになるか、声がないまま15秒、最長60秒で終了
         if (state !== 'capture' || now - began > 60000 || (!lastSound && now - began > 15000) || (lastSound && now - began > 8000 && now - lastSound > 4000)) {
           clearInterval(timer);
@@ -3751,17 +3764,17 @@ next();
         ctx.close();
         // ほぼ無音なら送らない(無音から勝手な文ができるのを防ぐ)
         if (state !== 'capture' || (!lastSound && peak < 0.01)) return finishReply('(返事はありませんでした)');
-        show($('nest-answer'), '文字にしています…', true);
+        show($('nest-answer'), partial ? partial + ' …仕上げ中' : '文字にしています…', true);
         // 仕上げは録音全体を文字にする
         // 返事が来なくても、20秒で打ち切って閉じられるようにする
-        var limit = setTimeout(function () { finishReply('(時間切れです)'); }, 20000);
-        transcribe(new Blob(chunks, { type: mr.mimeType }), 'whisper-large-v3-turbo').then(function (t) {
+        var limit = setTimeout(function () { finishReply(partial || '(時間切れです)'); }, 20000);
+        transcribe(new Blob(chunks, { type: mr.mimeType }), 'whisper-large-v3').then(function (t) {
           clearTimeout(limit);
-          if (recording) finishReply(t || '(返事はありませんでした)');
+          if (recording) finishReply(t || partial || '(返事はありませんでした)');
         }).catch(function (e) {
           status('文字起こしエラー: ' + e.message);
           clearTimeout(limit);
-          if (recording) finishReply('(文字にできませんでした)');
+          if (recording) finishReply(partial || '(文字にできませんでした)');
         });
       };
       mr.start(500);
