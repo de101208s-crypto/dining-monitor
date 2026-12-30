@@ -3848,7 +3848,20 @@ var userStopped=false;
 var sessionBaseText='';
 var lastInterimText='';
 
+var speakingSince=0;
+var dotsTimer=null;
 function setDotsMode(mode){
+clearTimeout(dotsTimer);
+/* 波形は最低1.5秒見せてから、次の動きに切り替える */
+if(mode==='speaking'){
+if(!dotsRow.classList.contains('speaking'))speakingSince=Date.now();
+}else if(mode==='finishing'&&dotsRow.classList.contains('speaking')){
+var wait=1500-(Date.now()-speakingSince);
+if(wait>0){
+dotsTimer=setTimeout(function(){setDotsMode(mode);},wait);
+return;
+}
+}
 dotsRow.classList.remove('listening','speaking','finishing');
 if(mode)dotsRow.classList.add(mode);
 }
@@ -3881,6 +3894,7 @@ clearTimeout(transcriptSilenceTimer);
 clearTimeout(closeAnimTimer);
 if(!isOverlayVisible)return;
 isOverlayVisible=false;
+if(wakeSessionActive)resetRecognition();
 wakeSessionActive=false;
 sessionBaseText='';
 lastInterimText='';
@@ -3901,104 +3915,86 @@ e.stopPropagation();
 hideOverlay();
 });
 
-function updateTranscript(text,isInterim){
-var clean=(text||'').trim();
-if(!clean)return;
+var carryText='';   /* 認識が再起動しても引き継ぐ発話 */
+var muted=false;    /* 打ち切った認識の遅れて来る結果を捨てる */
+var WAKE_ANY=new RegExp(WAKE_REGEX.source.replace('^\\s*',''),'ig');
+
+function squash(v){return v.replace(/[\s、,。・!！?？]/g,'').toLowerCase();}
+function hasWake(v){WAKE_ANY.lastIndex=0;return WAKE_ANY.test(v);}
+
+/* 全結果を毎回組み立て直す。同じ文が積み重なる形式の結果は上書きして重複を防ぐ */
+function buildTranscript(results){
+var acc='';
+for(var i=0;i<results.length;i++){
+var r=results[i];
+if(!r||!r[0])continue;
+var t=r[0].transcript.trim();
+/* 第1候補でウェイクワードを逃しても、他の候補にあれば採用 */
+if(!hasWake(t)){
+for(var k=1;k<r.length;k++){
+if(hasWake(r[k].transcript)){t=r[k].transcript.trim();break;}
+}
+}
+var a=squash(acc),b=squash(t);
+if(!b)continue;
+if(b.indexOf(a)===0)acc=t;
+else if(a.slice(-b.length)!==b)acc+=' '+t;
+}
+return acc;
+}
+
+/* 認識を打ち切って、次の認識をまっさらな状態で始める */
+function resetRecognition(){
+carryText='';
+if(recognition&&isRecognizing){
+muted=true;
+try{recognition.abort();}catch(e){}
+}
+}
+
+/* 発話の確定。ここから後の声（Google Homeの返事など）は拾わない */
+function finishSession(){
 clearTimeout(transcriptSilenceTimer);
-transcriptEl.textContent=clean;
-transcriptEl.classList.toggle('interim',!!isInterim);
-setDotsMode(isInterim?'speaking':'finishing');
-if(isInterim){
-/* 音声入力が3秒途切れたら入力終了と判定 */
-transcriptSilenceTimer=setTimeout(function(){
-setDotsMode('finishing');
-scheduleHide(15000);
-},3000);
-scheduleHide(18000);
-}else{
-scheduleHide(18000);
-}
-}
-
-function isWakeWordFragment(value){
-var v=(value||'').toLowerCase().replace(/[\s、,。・!！?？]/g,'');
-return /^(?:(?:ok|okay|ｏｋ|オッケー|おっけー|オーケー|おーけー|hey|へい|ヘイ|ねぇ|ねえ))?(?:g|go|goo|goog|googl|google|グ|ぐ|グー|ぐー|グーグ|ぐーぐ|グーグル|ぐーぐる)?$/.test(v) && /(?:ok|okay|ｏｋ|オッケー|おっけー|オーケー|おーけー|hey|へい|ヘイ|ねぇ|ねえ|g|go|goo|goog|googl|google|グ|ぐ)/.test(v);
-}
-
-function extractAfterWake(raw){
-if(!raw)return null;
-var trimmed=raw.trim();
-var m=trimmed.match(WAKE_REGEX);
-if(!m){
-/* ウェイクワードの途中認識（例:「OK Goo」）は表示せず、続きの認識を待つ */
-if(isWakeWordFragment(trimmed))return null;
-return null;
-}
-var rest=trimmed.slice(m[0].length).trim();
-return isWakeWordFragment(rest)?'':rest;
-}
-
-function processTranscriptChunk(rawTranscript,isFinal){
-var text=(rawTranscript||'').trim();
-if(!text)return;
-
-if(!wakeSessionActive){
-var afterWake=extractAfterWake(text);
-if(afterWake===null)return;
-wakeSessionActive=true;
-sessionBaseText='';
-lastInterimText='';
-showOverlay();
-if(afterWake){
-if(isFinal){
-sessionBaseText=afterWake;
-updateTranscript(sessionBaseText,false);
-}else{
-lastInterimText=afterWake;
-updateTranscript(afterWake,true);
-}
-}
-return;
-}
-
-/* 表示中でも新しいウェイクワードを検知したら、前の内容を破棄して新しい表示セッションを開始。
-   認識エンジンによっては前の文章に続けてウェイクワードを返すため、文頭以外も検索する。 */
-var wakeAnywhereRegex=new RegExp(WAKE_REGEX.source.replace(/^\^\\s\*/,''),'i');
-var newWakeMatch=text.match(wakeAnywhereRegex);
-if(WAKE_ONLY_REGEX.test(text)||newWakeMatch){
-var wakeEnd=newWakeMatch?newWakeMatch.index+newWakeMatch[0].length:0;
-var newAfterWake=newWakeMatch?text.slice(wakeEnd).trim():'';
-sessionBaseText='';
-lastInterimText='';
-clearTimeout(transcriptSilenceTimer);
-clearTimeout(hideTimer);
-transcriptEl.textContent='';
+wakeSessionActive=false;
 transcriptEl.classList.remove('interim');
-wakeSessionActive=true;
-showOverlay();
-if(newAfterWake&&!isWakeWordFragment(newAfterWake)){
-if(isFinal){
-sessionBaseText=newAfterWake;
-updateTranscript(sessionBaseText,false);
-}else{
-lastInterimText=newAfterWake;
-updateTranscript(newAfterWake,true);
-}
-}
-return;
+setDotsMode('finishing');
+scheduleHide(6000);
+resetRecognition();
 }
 
-if(isWakeWordFragment(text))return;
-var stripped=text.replace(WAKE_REGEX,'').trim();
-if(isWakeWordFragment(stripped))stripped='';
-if(isFinal){
-sessionBaseText=sessionBaseText?(sessionBaseText+' '+stripped).trim():stripped;
-lastInterimText='';
-if(sessionBaseText)updateTranscript(sessionBaseText,false);
+function handleResults(results){
+var full=buildTranscript(results);
+if(!full)return;
+var end=-1,m;
+WAKE_ANY.lastIndex=0;
+while((m=WAKE_ANY.exec(full))!==null)end=m.index+m[0].length;
+
+var query;
+if(end>=0){
+query=full.slice(end).trim();
+carryText='';
+if(!wakeSessionActive){
+wakeSessionActive=true;
+transcriptEl.textContent='';
+showOverlay();
+}
 }else{
-lastInterimText=stripped;
-var combined=sessionBaseText?(sessionBaseText+' '+stripped).trim():stripped;
-if(combined)updateTranscript(combined,true);
+if(!wakeSessionActive)return;
+query=(carryText+' '+full).trim();
+}
+if(!query||isWakeWordFragment(query))return;
+
+lastInterimText=query;
+var isFinal=results[results.length-1].isFinal;
+transcriptEl.textContent=query;
+transcriptEl.classList.toggle('interim',!isFinal);
+setDotsMode('speaking');
+clearTimeout(transcriptSilenceTimer);
+if(isFinal){
+finishSession();
+}else{
+transcriptSilenceTimer=setTimeout(finishSession,1500);
+scheduleHide(15000);
 }
 }
 
@@ -4018,35 +4014,37 @@ recognition=new SR();
 recognition.lang='ja-JP';
 recognition.continuous=true;
 recognition.interimResults=true;
-recognition.maxAlternatives=1;
+recognition.maxAlternatives=5;
 
 recognition.onstart=function(){
 isRecognizing=true;
+muted=false;
 updateMicPill();
 };
 
 recognition.onresult=function(event){
-for(var i=event.resultIndex;i<event.results.length;i++){
-var res=event.results[i];
-if(!res||!res[0])continue;
-processTranscriptChunk(res[0].transcript,!!res.isFinal);
-}
+if(!muted)handleResults(event.results);
 };
 
+var retryDelay=100;
 recognition.onerror=function(event){
-if(event&&event.error==='not-allowed'){
+var code=event&&event.error;
+if(code==='not-allowed'||code==='service-not-allowed'){
 isArmed=false;
 userStopped=true;
 updateMicPill();
 }
+retryDelay=(code==='network'||code==='audio-capture')?2000:100;
 };
 
 recognition.onend=function(){
 isRecognizing=false;
+if(wakeSessionActive)carryText=lastInterimText;
 updateMicPill();
 clearTimeout(restartTimer);
 if(isArmed&&!userStopped&&!document.hidden){
-restartTimer=setTimeout(startRecognition,250);
+restartTimer=setTimeout(startRecognition,retryDelay);
+retryDelay=100;
 }
 };
 }
