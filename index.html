@@ -680,6 +680,219 @@ color:#3b3126
 .fin-diff{font-size:10px;white-space:nowrap}
 .fin-up{color:#ff6b60}.fin-down{color:#4cd964}
 .fin-sparkline{display:block;width:100%;flex:1;min-height:0;margin-top:2px}
+
+/* =========================================================
+   Google Nest Hub 風 上部オーバーレイバー（ダーク・無音・発話表示のみ）
+   ========================================================= */
+.nh-edge-lightbar{
+position:fixed;
+top:0;
+left:0;
+right:0;
+height:4px;
+z-index:9900;
+pointer-events:none;
+opacity:0;
+transform:scaleX(0.35);
+background:linear-gradient(90deg,#4285F4 0%,#EA4335 25%,#FBBC04 50%,#34A853 75%,#4285F4 100%);
+background-size:200% 100%;
+box-shadow:0 0 14px rgba(66,133,244,0.45),0 0 24px rgba(234,67,53,0.25);
+transition:opacity 0.28s ease,transform 0.35s cubic-bezier(0.22,1,0.36,1)
+}
+.nh-edge-lightbar.active{
+opacity:1;
+transform:scaleX(1);
+animation:nhEdgeWave 3.2s linear infinite
+}
+@keyframes nhEdgeWave{
+0%{background-position:0% 50%}
+100%{background-position:200% 50%}
+}
+
+body.nh-voice-dim::before{
+content:"";
+position:fixed;
+inset:0;
+z-index:9800;
+background:rgba(0,0,0,0.62);
+pointer-events:none;
+opacity:0;
+transition:opacity .22s ease
+}
+body.nh-voice-dim::before{opacity:1}
+
+.nh-overlay-wrap{
+position:fixed;
+top:14px;
+left:50%;
+transform:translate(-50%,-130%);
+width:min(760px,calc(100vw - 32px));
+z-index:9850;
+pointer-events:none;
+opacity:0;
+transition:transform 0.44s cubic-bezier(0.18,1.18,0.32,1),opacity 0.24s ease
+}
+.nh-overlay-wrap.active{
+transform:translate(-50%,0);
+opacity:1;
+pointer-events:auto
+}
+.nh-overlay-wrap.closing{
+transform:translate(-50%,-120%);
+opacity:0;
+pointer-events:none;
+transition:transform 0.3s cubic-bezier(0.4,0,0.8,0.2),opacity 0.24s ease
+}
+
+.nh-overlay-card{
+position:relative;
+background:rgba(18,21,28,0.86);
+backdrop-filter:blur(24px) saturate(150%);
+-webkit-backdrop-filter:blur(24px) saturate(150%);
+border:1px solid rgba(255,255,255,0.12);
+border-radius:26px;
+padding:18px 20px;
+box-shadow:0 20px 50px rgba(0,0,0,0.65),0 0 0 1px rgba(255,255,255,0.04) inset;
+overflow:hidden
+}
+.nh-overlay-content{
+display:flex;
+align-items:center;
+gap:18px;
+min-height:42px
+}
+.nh-overlay-close{
+flex:0 0 auto;
+display:flex;
+align-items:center;
+justify-content:center;
+width:30px;
+height:30px;
+padding:6px;
+border:0;
+border-radius:50%;
+color:rgba(235,240,248,0.55);
+background:transparent;
+cursor:pointer;
+transition:background .2s ease,color .2s ease
+}
+.nh-overlay-close:hover{background:rgba(255,255,255,.1);color:#fff}
+.nh-overlay-close svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+
+.nh-dots-row{
+display:flex;
+align-items:center;
+justify-content:center;
+flex:0 0 56px;
+gap:6px;
+height:32px;
+margin:0
+}
+.nh-dot{
+width:9px;
+height:9px;
+border-radius:50%;
+transition:transform 0.2s ease,height 0.2s ease,border-radius 0.2s ease,opacity 0.2s ease
+}
+.nh-dot.blue{background:#4285F4;box-shadow:0 0 10px rgba(66,133,244,0.6)}
+.nh-dot.red{background:#EA4335;box-shadow:0 0 10px rgba(234,67,53,0.6)}
+.nh-dot.yellow{background:#FBBC04;box-shadow:0 0 10px rgba(251,188,5,0.6)}
+.nh-dot.green{background:#34A853;box-shadow:0 0 10px rgba(52,168,83,0.6)}
+
+.nh-dots-row.listening .nh-dot{
+animation:nhDotListen 1.15s ease-in-out infinite;
+}
+.nh-dots-row.listening .nh-dot:nth-child(2){animation-delay:0.14s}
+.nh-dots-row.listening .nh-dot:nth-child(3){animation-delay:0.28s}
+.nh-dots-row.listening .nh-dot:nth-child(4){animation-delay:0.42s}
+
+.nh-dots-row.speaking{
+gap:5px;
+}
+.nh-dots-row.speaking .nh-dot{
+width:5px;
+height:8px;
+border-radius:4px;
+transform-origin:center;
+animation:nhWaveform 0.82s cubic-bezier(.45,0,.55,1) infinite;
+}
+.nh-dots-row.speaking .nh-dot:nth-child(2){animation-delay:0.13s}
+.nh-dots-row.speaking .nh-dot:nth-child(3){animation-delay:0.26s}
+.nh-dots-row.speaking .nh-dot:nth-child(4){animation-delay:0.39s}
+
+.nh-dots-row.finishing .nh-dot{
+animation:nhDotPulse 1.05s ease-in-out infinite;
+}
+.nh-dots-row.finishing .nh-dot:nth-child(2){animation-delay:0.12s}
+.nh-dots-row.finishing .nh-dot:nth-child(3){animation-delay:0.24s}
+.nh-dots-row.finishing .nh-dot:nth-child(4){animation-delay:0.36s}
+
+@keyframes nhDotListen{
+0%,100%{transform:translateY(3px) scale(0.92);opacity:0.72}
+50%{transform:translateY(-5px) scale(1.12);opacity:1}
+}
+@keyframes nhWaveform{
+0%,100%{height:7px;transform:translateY(0) scaleX(1);opacity:.72}
+18%{height:19px;transform:translateY(-2px) scaleX(1.08);opacity:1}
+38%{height:11px;transform:translateY(2px) scaleX(.92);opacity:.88}
+58%{height:27px;transform:translateY(-1px) scaleX(1.12);opacity:1}
+78%{height:13px;transform:translateY(2px) scaleX(.96);opacity:.86}
+}
+@keyframes nhDotPulse{
+0%,100%{transform:scale(0.92);opacity:0.68}
+50%{transform:scale(1.16);opacity:1}
+}
+
+.nh-transcript{
+text-align:left;
+flex:1;
+min-width:0;
+font-size:clamp(1.1rem,2.6vw,1.65rem);
+font-weight:500;
+line-height:1.45;
+letter-spacing:0.01em;
+color:#f3f5f8;
+min-height:1.45em;
+word-break:break-word
+}
+.nh-transcript.interim{
+color:rgba(243,245,248,0.68)
+}
+
+.nh-mic-pill{
+display:none !important;
+position:fixed;
+top:12px;
+right:16px;
+z-index:9750;
+display:inline-flex;
+align-items:center;
+gap:7px;
+padding:6px 12px;
+border-radius:999px;
+background:rgba(20,24,32,0.72);
+border:1px solid rgba(255,255,255,0.12);
+color:rgba(235,240,248,0.78);
+font-size:12px;
+cursor:pointer;
+backdrop-filter:blur(12px);
+opacity:0.45;
+transition:opacity 0.2s ease,background 0.2s ease
+}
+.nh-mic-pill:hover{
+opacity:1;
+background:rgba(30,36,48,0.9)
+}
+.nh-mic-dot{
+width:7px;
+height:7px;
+border-radius:50%;
+background:#6c7585
+}
+.nh-mic-pill.armed .nh-mic-dot{
+background:#34A853;
+box-shadow:0 0 8px rgba(52,168,83,0.7)
+}
 </style>
 </head>
 
@@ -889,6 +1102,28 @@ NEWS
 
 </div>
 
+<!-- Google Nest Hub 風 上部オーバーレイバー -->
+<div class="nh-edge-lightbar" id="nhEdgeLightbar"></div>
+<button type="button" class="nh-mic-pill" id="nhMicPill" aria-label="音声待機切り替え">
+  <span class="nh-mic-dot"></span>
+  <span id="nhMicLabel">音声待機 OFF</span>
+</button>
+<div class="nh-overlay-wrap" id="nhOverlayWrap" role="region" aria-live="polite">
+  <div class="nh-overlay-card">
+    <div class="nh-overlay-content">
+      <div class="nh-dots-row listening" id="nhDotsRow" aria-hidden="true">
+        <span class="nh-dot blue"></span>
+        <span class="nh-dot red"></span>
+        <span class="nh-dot yellow"></span>
+        <span class="nh-dot green"></span>
+      </div>
+      <div class="nh-transcript interim" id="nhTranscript"></div>
+      <button type="button" class="nh-overlay-close" id="nhOverlayClose" aria-label="閉じる" title="閉じる">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
 
 <script>
 window.onerror=function(msg,url,line){
@@ -3560,390 +3795,6 @@ next();
 })();
 </script>
 
-<!-- ▼▼ ここから ▼▼ -->
-<style>
-#nest-root{font-family:"Google Sans",Roboto,"Noto Sans JP",sans-serif;color:#fff}
-#nest-root *{box-sizing:border-box}
-#nest-root button{font:inherit;color:#fff;cursor:pointer}
-.nest-controls{display:none}
-#nest-status{position:fixed;left:0;top:50%;z-index:9700;max-width:80vw;padding:12px 16px;font-size:14px;line-height:1.5;color:#e8eaed;background:#202124;border-radius:0 12px 12px 0;pointer-events:none;transform:translate(-105%,-50%);visibility:hidden;transition:transform .3s,visibility .3s}
-#nest-status.nest-show{pointer-events:auto;transform:translate(0,-50%);visibility:visible}
-.nest-btn{display:flex;align-items:center;margin-left:8px;padding:8px 14px;font-size:13px;background:#202124;border:1px solid #3c4043;border-radius:20px;opacity:.75}
-.nest-btn i{width:7px;height:7px;border-radius:50%;margin-right:3px}
-.nest-btn span{margin-left:5px}
-.nest-dim{position:fixed;top:0;right:0;bottom:0;left:0;z-index:9500;background:rgba(0,0,0,.55);opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
-.nest-sheet{position:fixed;left:0;right:0;bottom:0;z-index:9600;max-height:80vh;display:flex;flex-direction:column;padding:28px 32px 0;background:#202124;border-radius:28px 28px 0 0;transform:translateY(105%);visibility:hidden;transition:transform .45s cubic-bezier(.2,.8,.2,1),visibility .45s}
-.nest-open .nest-dim{opacity:1;visibility:visible}
-.nest-open .nest-sheet{transform:none;visibility:visible}
-.nest-open .nest-controls{visibility:hidden}
-#nest-root .nest-close{position:absolute;top:12px;right:16px;width:48px;height:48px;border:0;border-radius:50%;background:#303134;font-size:22px}
-.nest-body{overflow-y:auto;min-height:170px;padding-bottom:24px}
-.nest-user{margin:0 56px 24px 0;font-size:30px;font-weight:700;line-height:1.4}
-.nest-user.nest-interim{color:#9aa0a6;font-weight:400}
-.nest-reply{display:flex;align-items:flex-start}
-.nest-wave{display:flex;flex:none;align-items:center;height:36px;margin-right:18px}
-.nest-wave i{width:10px;height:10px;margin-right:5px;border-radius:5px;animation:nest-wave 1s ease-in-out infinite}
-.nest-wave i:nth-child(2){animation-delay:.15s}
-.nest-wave i:nth-child(3){animation-delay:.3s}
-.nest-wave i:nth-child(4){animation-delay:.45s}
-.nest-answer{margin:0;font-size:24px;line-height:1.5;color:#e8eaed}
-.nest-answer.nest-interim{color:#9aa0a6}
-.nest-blue{background:#4285F4}.nest-red{background:#EA4335}.nest-yellow{background:#FBBC05}.nest-green{background:#34A853}
-.nest-bar{flex:none;height:6px;margin:0 -32px;background:linear-gradient(90deg,#4285F4,#EA4335,#FBBC05,#34A853,#4285F4);background-size:50% 100%;animation:nest-flow 2s linear infinite}
-@keyframes nest-wave{0%,100%{transform:translateY(5px)}50%{transform:translateY(-7px)}}
-@keyframes nest-flow{to{background-position:100vw 0}}
-</style>
-
-<div id="nest-root">
-  <div class="nest-controls">
-    <button type="button" class="nest-btn" id="nest-test">テスト表示</button>
-    <button type="button" class="nest-btn" id="nest-toggle">
-      <i class="nest-blue"></i><i class="nest-red"></i><i class="nest-yellow"></i><i class="nest-green"></i>
-      <span id="nest-label">音声連動 OFF</span>
-    </button>
-  </div>
-  <div id="nest-status">マイク確認中</div>
-  <div class="nest-dim"></div>
-  <section class="nest-sheet" aria-live="polite">
-    <button type="button" class="nest-close" id="nest-close" aria-label="閉じる">✕</button>
-    <div class="nest-body" id="nest-body">
-      <p class="nest-user" id="nest-user"></p>
-      <div class="nest-reply">
-        <div class="nest-wave"><i class="nest-blue"></i><i class="nest-red"></i><i class="nest-yellow"></i><i class="nest-green"></i></div>
-        <p class="nest-answer" id="nest-answer"></p>
-      </div>
-    </div>
-    <div class="nest-bar"></div>
-  </section>
-</div>
-
-<script>
-(function () {
-  'use strict';
-  var CONFIG = { replyMs: 10000 /* 表示し終えてから消すまでの時間(ミリ秒) */, silenceMs: 12000, storageKey: 'nest-enabled' };
-  // 誤認識が多い言い方は、ここに足してね
-  // 「Google」だけでも反応(前の OK や ねえ は、あれば一緒に取り除く)
-  var WAKE = /(?:(?:[oOｏＯ][kKｋＫ](?:ay)?|オッ?ケー?|おっ?けー?|オーケー?|おーけー?|ねぇ|ねえ|ヘイ|[hH]ey)[\s、,。]*)?(?:[gGｇＧ][oO]{2}[gG][lL][eE]|グー?グル|ぐー?ぐる|ゴーグル|ごーぐる)[\s、,。!！?？]*/i;
-  var heard = 'まだ何も聞き取れていません';
-
-  function $(id) { return document.getElementById(id); }
-  var root = $('nest-root'), label = $('nest-label');
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-  var enabled = false, running = false, rec = null, retryMs = 100, restartTimer = 0, settleTimer = 0;
-  var state = 'idle';           // idle / user / reply
-  var userIndex = -1, userRaw = '', parts = {}, committed = '';
-  var lastIndex = -1, ignoreUpTo = -1, closedRaw = '';
-  var replyTimer = 0, silenceTimer = 0, demoTimers = [], demo = false, wakeLock = null;
-
-  function status(t) {
-    var el = $('nest-status');
-    el.style.whiteSpace = 'pre-line';
-    el.textContent = t + '\n最後に聞こえた: ' + heard;
-  }
-
-  function show(el, text, interim) {
-    el.textContent = text;
-    el.classList.toggle('nest-interim', !!interim);
-    $('nest-body').scrollTop = $('nest-body').scrollHeight;
-  }
-  function bump() {
-    clearTimeout(silenceTimer);
-    silenceTimer = setTimeout(close, CONFIG.silenceMs);
-  }
-  function open() {
-    state = 'user';
-    userIndex = -1; userRaw = ''; parts = {}; committed = '';
-    show($('nest-user'), 'どうぞ、話してね', true);
-    show($('nest-answer'), '', false);
-    root.classList.add('nest-open');
-    bump();
-  }
-  function close() {
-    state = 'idle';
-    clearTimeout(settleTimer);
-    ignoreUpTo = lastIndex;
-    demo = false;
-    demoTimers.forEach(clearTimeout); demoTimers = [];
-    clearTimeout(replyTimer); clearTimeout(silenceTimer);
-    root.classList.remove('nest-open');
-  }
-  function showReply(text, interim) {
-    show($('nest-answer'), text, interim);
-    clearTimeout(replyTimer);
-    // 返事がないときは、すぐ閉じる
-    replyTimer = setTimeout(close, text === '(返事はありませんでした)' ? 3000 : Math.max(CONFIG.replyMs, $('nest-answer').textContent.length * 150));
-  }
-  // Android Chromeは「前の文を含んだ結果」を重ねて返すことがあるので、重複を除く
-  function join(obj) {
-    return Object.keys(obj).sort(function (a, b) { return a - b; }).reduce(function (all, k) {
-      var t = obj[k];
-      return t.indexOf(all) === 0 ? t : all + t;
-    }, '');
-  }
-
-  // ---- Google Homeの返事を録音してGroqで文字にする ----
-  var recording = false;
-  function groqKey() { try { return localStorage.getItem('groq_key'); } catch (e) { return null; } }
-
-  function finishReply(text) {
-    recording = false;
-    if (state === 'capture') { state = 'done'; showReply(text, false); }
-    start();
-  }
-
-  // 聞き間違いの直し方。['間違い', '正しい言葉'] の形で足してね
-  var FIXES = [['片野市', '交野市'], ['片野', '交野'], ['かたの市', '交野市']];
-  function fix(t) {
-    return FIXES.reduce(function (s, f) { return s.split(f[0]).join(f[1]); }, t);
-  }
-
-  // 音声をGroqへ送り、文字を受け取る
-  function transcribe(blob, model) {
-    var fd = new FormData();
-    fd.append('file', blob, blob.type.indexOf('ogg') >= 0 ? 'a.ogg' : 'a.webm');
-    fd.append('model', model);
-    fd.append('language', 'ja');
-    fd.append('temperature', '0');
-    fd.append('response_format', 'verbose_json');
-    // 質問を手がかりとして渡して、聞き間違いを減らす
-    fd.append('prompt', 'スマートスピーカーの日本語の返事です。地名は大阪府交野市(かたのし)。質問: ' + $('nest-user').textContent.slice(0, 100));
-    return fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + groqKey() }, body: fd })
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        if (j.error) throw new Error(j.error.message);
-        // 声ではないと判定された部分は捨てる
-        var text = j.segments ? j.segments.filter(function (g) { return g.no_speech_prob < 0.85; })
-          .map(function (g) { return g.text; }).join('') : (j.text || '');
-        return fix(text.trim());
-      });
-  }
-
-  function recordReply() {
-    state = 'capture';
-    recording = true;
-    clearTimeout(silenceTimer); clearTimeout(replyTimer); clearTimeout(restartTimer);
-    show($('nest-answer'), '返事を聞いています…', true);
-    if (rec) rec.abort();
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }).then(function (stream) {
-      var Ctx = window.AudioContext || window.webkitAudioContext, ctx = new Ctx(), an = ctx.createAnalyser();
-      ctx.createMediaStreamSource(stream).connect(an);
-      var data = new Uint8Array(an.fftSize), chunks = [], mr = new MediaRecorder(stream);
-      var began = Date.now(), lastSound = 0, floor = 1, peak = 0;
-      var timer = setInterval(function () {
-        an.getByteTimeDomainData(data);
-        var max = 0;
-        for (var i = 0; i < data.length; i++) max = Math.max(max, Math.abs(data[i] - 128) / 128);
-        var now = Date.now();
-        // 部屋の静けさに合わせて、声とみなす大きさを決める(小さい声も拾う)
-        floor = Math.min(floor, max);
-        peak = Math.max(peak, max);
-        if (max > Math.max(0.01, floor * 1.8)) lastSound = now;
-        // 返事を待つ間があるので最低8秒は録音。そのあと4秒静かになるか、声がないまま15秒、最長60秒で終了
-        if (state !== 'capture' || now - began > 60000 || (!lastSound && now - began > 15000) || (lastSound && now - began > 8000 && now - lastSound > 4000)) {
-          clearInterval(timer);
-          mr.stop();
-        }
-      }, 100);
-      mr.ondataavailable = function (e) { chunks.push(e.data); };
-      mr.onstop = function () {
-        stream.getTracks().forEach(function (t) { t.stop(); });
-        ctx.close();
-        // ほぼ無音なら送らない(無音から勝手な文ができるのを防ぐ)
-        if (state !== 'capture' || (!lastSound && peak < 0.01)) return finishReply('(返事はありませんでした)');
-        show($('nest-answer'), '文字にしています…', true);
-        // 仕上げは録音全体を文字にする
-        // 返事が来なくても、20秒で打ち切って閉じられるようにする
-        var limit = setTimeout(function () { finishReply('(時間切れです)'); }, 20000);
-        transcribe(new Blob(chunks, { type: mr.mimeType }), 'whisper-large-v3-turbo').then(function (t) {
-          clearTimeout(limit);
-          if (recording) finishReply(t || '(返事はありませんでした)');
-        }).catch(function (e) {
-          status('文字起こしエラー: ' + e.message);
-          clearTimeout(limit);
-          if (recording) finishReply('(文字にできませんでした)');
-        });
-      };
-      mr.start(500);
-    }).catch(function (e) { status('録音できません: ' + e.name); finishReply('(録音できませんでした)'); });
-  }
-
-  // 状態の表示をタップすると、Groqのキーを登録できる(HTMLには書かない)
-  $('nest-status').addEventListener('click', function () {
-    var key = (prompt('Groq APIキーを入力') || '').trim();
-    if (!key) return;
-    try { localStorage.setItem('groq_key', key); status('キーを保存しました'); } catch (e) { status('キーを保存できません'); }
-  });
-
-  function handle(index, text, isFinal) {
-    lastIndex = index;
-    if (recording) return;
-    if (state === 'done') {
-      if (!WAKE.test(text)) return;
-      clearTimeout(replyTimer);
-      state = 'idle';
-    }
-    if (state === 'idle') {
-      if (index <= ignoreUpTo) return;
-      if (closedRaw && text.indexOf(closedRaw) === 0) text = text.slice(closedRaw.length);
-      if (!WAKE.test(text)) return;
-      open();
-    }
-    bump();
-    if (state === 'user') {
-      var m = WAKE.exec(text);
-      var command = (m ? text.slice(m.index + m[0].length) : text).trim();
-      if (!command) return;
-      show($('nest-user'), command, !isFinal);
-      // 確定が来なくても、2秒変化がなければ入力を確定する
-      var commit = function () {
-        clearTimeout(settleTimer);
-        if (state !== 'user') return;
-        show($('nest-user'), command, false);
-        userIndex = index; userRaw = closedRaw = text;
-        state = 'reply';
-        if (groqKey()) recordReply();
-      };
-      clearTimeout(settleTimer);
-      if (isFinal) commit(); else settleTimer = setTimeout(commit, 2000);
-    } else {
-      if (index === userIndex) return;
-      if (userRaw && text.indexOf(userRaw) === 0) text = text.slice(userRaw.length);
-      text = text.trim();
-      if (!text) return;
-      parts[index] = text;
-      var now = {}; now[0] = committed; now[1] = join(parts);
-      showReply(join(now), !isFinal);
-    }
-  }
-
-  function start() {
-    if (!enabled || running || recording || document.hidden) return;
-    rec = new SR();
-    rec.lang = 'ja-JP';
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.maxAlternatives = 5;
-    rec.onsoundstart = function () { status('音を検出'); };
-    rec.onspeechstart = function () { status('声を検出'); };
-    rec.onstart = function () {
-      status('聞いています');
-      running = true;
-      // 再接続すると番号が0に戻るのでリセット
-      committed += join(parts); parts = {};
-      userIndex = lastIndex = ignoreUpTo = -1;
-      userRaw = closedRaw = '';
-    };
-    rec.onresult = function (e) {
-      retryMs = 100;
-      if (demo) return;
-      heard = e.results[e.results.length - 1][0].transcript;
-      status('聞き取り中');
-      for (var i = e.resultIndex; i < e.results.length; i++) {
-        var best = e.results[i][0].transcript;
-        // 候補の中に呼びかけがあれば、それを使う
-        if (state === 'idle') {
-          for (var k = 1; k < e.results[i].length && !WAKE.test(best); k++) {
-            if (WAKE.test(e.results[i][k].transcript)) best = e.results[i][k].transcript;
-          }
-        }
-        handle(i, best, e.results[i].isFinal);
-      }
-    };
-    rec.onerror = function (e) {
-      status('音声認識エラー: ' + e.error);
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
-        setEnabled(false);
-        label.textContent = 'マイクが使えません。Chromeの権限を確認してね';
-      } else if (e.error === 'network') {
-        retryMs = Math.min(retryMs * 2, 30000);
-      }
-    };
-    rec.onend = function () {
-      running = false;
-      clearTimeout(restartTimer);
-      if (enabled) restartTimer = setTimeout(start, retryMs);
-    };
-    try { rec.start(); } catch (err) { restartTimer = setTimeout(start, 1000); }
-  }
-
-  // 対応端末では画面が消えないようにする
-  function keepAwake() {
-    if (!enabled || !navigator.wakeLock || document.hidden) return;
-    navigator.wakeLock.request('screen').then(function (lock) { wakeLock = lock; }).catch(function () {});
-  }
-
-  function setEnabled(on) {
-    if (on && !SR) { label.textContent = 'このブラウザは音声認識に未対応です'; return; }
-    enabled = on;
-    label.textContent = '音声連動 ' + (on ? 'ON' : 'OFF');
-    try { localStorage.setItem(CONFIG.storageKey, on ? '1' : '0'); } catch (e) {}
-    clearTimeout(restartTimer);
-    if (on) { start(); keepAwake(); }
-    else {
-      if (rec) rec.abort();
-      if (wakeLock) { wakeLock.release(); wakeLock = null; }
-      close();
-    }
-  }
-
-  $('nest-toggle').onclick = function () { setEnabled(!enabled); };
-  $('nest-close').onclick = close;
-  $('nest-test').onclick = function () {
-    close(); open(); demo = true;
-    function later(ms, fn) { demoTimers.push(setTimeout(fn, ms)); }
-    later(700, function () { show($('nest-user'), '明日の天気', true); bump(); });
-    later(1600, function () { show($('nest-user'), '明日の天気を教えて', false); bump(); });
-    later(2800, function () { showReply('明日は晴れのち', true); bump(); });
-    later(4000, function () { showReply('明日は晴れのちくもり、最高気温は12度の予想です。', false); bump(); });
-  };
-  document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) { start(); keepAwake(); }
-  });
-
-  // 読み込み時にマイクの許可を確認(確認だけして、すぐマイクを離す)
-  function askMic() {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      label.textContent = 'localhostかHTTPSで開いてね';
-      return;
-    }
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
-      stream.getTracks().forEach(function (t) { t.stop(); });
-      setEnabled(true);
-    }).catch(function (err) {
-      label.textContent = err.name === 'NotAllowedError'
-        ? 'マイクが許可されていません。Chromeの権限を確認してね'
-        : 'マイクが使えません(' + err.name + ')';
-    });
-  }
-  // 左端から右へのスワイプで状態を表示(5秒で隠れる)
-  var sx = null, sy = 0, hideTimer = 0;
-  document.addEventListener('touchstart', function (e) {
-    var t = e.touches[0];
-    sx = t.clientX < 50 ? t.clientX : null; sy = t.clientY;
-  }, { passive: true, capture: true });
-  document.addEventListener('touchmove', function (e) {
-    if (sx === null) return;
-    var t = e.touches[0];
-    if (t.clientX - sx < 60 || Math.abs(t.clientY - sy) > 60) return;
-    sx = null;
-    $('nest-status').classList.add('nest-show');
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(function () { $('nest-status').classList.remove('nest-show'); }, 5000);
-  }, { passive: true, capture: true });
-
-  // ボタンや権限の案内も状態欄に出す
-  new MutationObserver(function () { status(label.textContent); }).observe(label, { childList: true });
-  // 自動で始められない端末は、画面を一度タップすると再開する
-  document.addEventListener('click', function () {
-    if (!SR) return;
-    if (!enabled) setEnabled(true); else start();
-  });
-  if (!SR) status('このブラウザは音声認識に未対応です'); else askMic();
-})();
-</script>
-<!-- ▲▲ ここまで ▲▲ -->
-
 <script>
 /* 時計を下にスクロールすると出るBlueStacks映像 */
 (function(){
@@ -3965,6 +3816,254 @@ clearTimeout(timer);timer=setTimeout(connect,3000);
 };
 card.addEventListener("scroll",update,{passive:true});
 document.addEventListener("visibilitychange",update);
+})();
+</script>
+
+<script>
+/* Google Nest Hub 風 上部オーバーレイバー（OK Google / へいGoogle / ねぇGoogle 検知・発話表示のみ・無音） */
+(function(){
+'use strict';
+var edgeBar=document.getElementById('nhEdgeLightbar');
+var overlayWrap=document.getElementById('nhOverlayWrap');
+var dotsRow=document.getElementById('nhDotsRow');
+var transcriptEl=document.getElementById('nhTranscript');
+var micPill=document.getElementById('nhMicPill');
+var micLabel=document.getElementById('nhMicLabel');
+
+var WAKE_REGEX=/^\s*(?:(?:[oOｏＯ][kKｋＫ](?:ay)?|オッ?ケー?|おっ?けー?|オーケー?|おーけー?)|(?:へい|ヘイ|[hH]ey)|(?:ねぇ|ねえ))[\s、,。・!！?？]*(?:[gGｇＧ][oO]{2}[gG][lL][eE]|グー?グル|ぐー?ぐる|ゴーグル|ごーぐる)[\s、,。・!！?？]*/i;
+var WAKE_ONLY_REGEX=/^\s*(?:(?:[oOｏＯ][kKｋＫ](?:ay)?|オッ?ケー?|おっ?けー?|オーケー?|おーけー?)|(?:へい|ヘイ|[hH]ey)|(?:ねぇ|ねえ))?[\s、,。・!！?？]*(?:[gGｇＧ][oO]{2}[gG][lL][eE]|グー?グル|ぐー?ぐる|ゴーグル|ごーぐる)[\s、,。・!！?？]*$/i;
+
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var recognition=null;
+var isArmed=false;
+var isRecognizing=false;
+var isOverlayVisible=false;
+var wakeSessionActive=false;
+var hideTimer=null;
+var closeAnimTimer=null;
+var restartTimer=null;
+var userStopped=false;
+var sessionBaseText='';
+var lastInterimText='';
+
+function setDotsMode(mode){
+dotsRow.classList.remove('listening','speaking','finishing');
+if(mode)dotsRow.classList.add(mode);
+}
+
+function scheduleHide(delayMs){
+clearTimeout(hideTimer);
+if(!isOverlayVisible)return;
+/* 表示状態のアニメーションは呼び出し元で決定し、ここでは自動収納だけを予約 */
+hideTimer=setTimeout(function(){
+hideOverlay();
+},delayMs||2600);
+}
+
+function showOverlay(){
+if(!isOverlayVisible){
+clearTimeout(closeAnimTimer);
+isOverlayVisible=true;
+overlayWrap.classList.remove('closing');
+overlayWrap.classList.add('active');
+document.body.classList.add('nh-voice-dim');
+edgeBar.classList.add('active');
+}
+setDotsMode('listening');
+scheduleHide(10000);
+}
+
+function hideOverlay(){
+clearTimeout(hideTimer);
+clearTimeout(closeAnimTimer);
+if(!isOverlayVisible)return;
+isOverlayVisible=false;
+wakeSessionActive=false;
+sessionBaseText='';
+lastInterimText='';
+overlayWrap.classList.remove('active');
+document.body.classList.remove('nh-voice-dim');
+overlayWrap.classList.add('closing');
+edgeBar.classList.remove('active');
+closeAnimTimer=setTimeout(function(){
+overlayWrap.classList.remove('closing');
+transcriptEl.textContent='';
+transcriptEl.classList.remove('interim');
+setDotsMode('listening');
+},320);
+}
+
+document.getElementById('nhOverlayClose').addEventListener('click',function(e){
+e.stopPropagation();
+hideOverlay();
+});
+
+function updateTranscript(text,isInterim){
+var clean=(text||'').trim();
+if(!clean)return;
+transcriptEl.textContent=clean;
+transcriptEl.classList.toggle('interim',!!isInterim);
+setDotsMode(isInterim?'speaking':'finishing');
+scheduleHide(isInterim?12000:15000);
+}
+
+function isWakeWordFragment(value){
+var v=(value||'').toLowerCase().replace(/[\s、,。・!！?？]/g,'');
+return /^(?:(?:ok|okay|ｏｋ|オッケー|おっけー|オーケー|おーけー|hey|へい|ヘイ|ねぇ|ねえ))?(?:g|go|goo|goog|googl|google|グ|ぐ|グー|ぐー|グーグ|ぐーぐ|グーグル|ぐーぐる)?$/.test(v) && /(?:ok|okay|ｏｋ|オッケー|おっけー|オーケー|おーけー|hey|へい|ヘイ|ねぇ|ねえ|g|go|goo|goog|googl|google|グ|ぐ)/.test(v);
+}
+
+function extractAfterWake(raw){
+if(!raw)return null;
+var trimmed=raw.trim();
+var m=trimmed.match(WAKE_REGEX);
+if(!m){
+/* ウェイクワードの途中認識（例:「OK Goo」）は表示せず、続きの認識を待つ */
+if(isWakeWordFragment(trimmed))return null;
+return null;
+}
+var rest=trimmed.slice(m[0].length).trim();
+return isWakeWordFragment(rest)?'':rest;
+}
+
+function processTranscriptChunk(rawTranscript,isFinal){
+var text=(rawTranscript||'').trim();
+if(!text)return;
+
+if(!wakeSessionActive){
+var afterWake=extractAfterWake(text);
+if(afterWake===null)return;
+wakeSessionActive=true;
+sessionBaseText='';
+lastInterimText='';
+showOverlay();
+if(afterWake){
+if(isFinal){
+sessionBaseText=afterWake;
+updateTranscript(sessionBaseText,false);
+}else{
+lastInterimText=afterWake;
+updateTranscript(afterWake,true);
+}
+}
+return;
+}
+
+if(WAKE_ONLY_REGEX.test(text)){
+showOverlay();
+return;
+}
+
+if(isWakeWordFragment(text))return;
+var stripped=text.replace(WAKE_REGEX,'').trim();
+if(isWakeWordFragment(stripped))stripped='';
+if(isFinal){
+sessionBaseText=sessionBaseText?(sessionBaseText+' '+stripped).trim():stripped;
+lastInterimText='';
+if(sessionBaseText)updateTranscript(sessionBaseText,false);
+}else{
+lastInterimText=stripped;
+var combined=sessionBaseText?(sessionBaseText+' '+stripped).trim():stripped;
+if(combined)updateTranscript(combined,true);
+}
+}
+
+function updateMicPill(){
+micPill.classList.toggle('armed',isArmed);
+if(!SR){
+micLabel.textContent='音声認識 非対応';
+return;
+}
+micLabel.textContent=isArmed?'音声待機 ON':'音声待機 OFF';
+}
+
+function startRecognition(){
+if(!SR||!isArmed||userStopped||isRecognizing||document.hidden)return;
+if(!recognition){
+recognition=new SR();
+recognition.lang='ja-JP';
+recognition.continuous=true;
+recognition.interimResults=true;
+recognition.maxAlternatives=1;
+
+recognition.onstart=function(){
+isRecognizing=true;
+updateMicPill();
+};
+
+recognition.onresult=function(event){
+for(var i=event.resultIndex;i<event.results.length;i++){
+var res=event.results[i];
+if(!res||!res[0])continue;
+processTranscriptChunk(res[0].transcript,!!res.isFinal);
+}
+};
+
+recognition.onerror=function(event){
+if(event&&event.error==='not-allowed'){
+isArmed=false;
+userStopped=true;
+updateMicPill();
+}
+};
+
+recognition.onend=function(){
+isRecognizing=false;
+updateMicPill();
+clearTimeout(restartTimer);
+if(isArmed&&!userStopped&&!document.hidden){
+restartTimer=setTimeout(startRecognition,250);
+}
+};
+}
+try{
+recognition.start();
+}catch(e){
+clearTimeout(restartTimer);
+restartTimer=setTimeout(startRecognition,500);
+}
+}
+
+function stopRecognition(){
+userStopped=true;
+isArmed=false;
+clearTimeout(restartTimer);
+updateMicPill();
+if(recognition&&isRecognizing){
+try{recognition.stop();}catch(e){}
+}
+}
+
+micPill.addEventListener('click',function(e){
+e.stopPropagation();
+if(!SR)return;
+if(isArmed){
+stopRecognition();
+}else{
+userStopped=false;
+isArmed=true;
+updateMicPill();
+startRecognition();
+}
+});
+
+document.addEventListener('visibilitychange',function(){
+if(document.hidden){
+clearTimeout(restartTimer);
+if(recognition&&isRecognizing){
+try{recognition.stop();}catch(e){}
+}
+}else if(isArmed&&!userStopped){
+restartTimer=setTimeout(startRecognition,250);
+}
+});
+
+updateMicPill();
+if(SR){
+userStopped=false;
+isArmed=true;
+updateMicPill();
+startRecognition();
+}
 })();
 </script>
 
