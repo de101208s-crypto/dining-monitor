@@ -1022,29 +1022,6 @@ box-shadow:0 20px 50px rgba(0,0,0,.65),0 0 28px rgba(66,133,244,.45)
 .web-error{color:#e2c18b}
 .web-frame,.web-note{display:none!important}
 @media(max-width:700px){.web-overlay{padding:10px}.web-panel{width:calc(100vw - 20px);height:calc(100dvh - 20px);max-height:none;border-radius:12px}.web-article-content{padding:17px 18px 28px;font-size:15px;line-height:1.85}}
-
-/* v3: 照明 + 再生中の音楽 (ダーク) */
-.light-page{height:100%;flex:0 0 auto;scroll-snap-align:start;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:100%;gap:10px;padding:10px;background:#0b0d11;color:#e8eaed;user-select:none}
-.light-pane,.music-pane{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;border-radius:14px;background:#181b21;padding:14px}
-.light-head{align-self:flex-start}
-.light-room{font-size:13px;color:#9aa0a6}
-.light-name{margin-top:2px;font-size:24px}
-.light-bulb{flex:1 1 0;min-height:0;aspect-ratio:1;max-width:100%;margin:6px 0 10px;border:0;border-radius:50%;background:#22262e;padding:0;cursor:pointer;display:flex;align-items:center;justify-content:center}
-.light-bulb svg{width:50%;height:50%;fill:none;stroke:#9aa0a6;stroke-width:2.2}
-.light-page.is-on .light-bulb{background:#3a2a1c;box-shadow:0 0 28px rgba(255,170,80,.22)}
-.light-page.is-on .light-bulb svg{stroke:#f2a85c}
-.light-page.is-on .light-bulb .glass{fill:#f2a85c}
-.light-btn{flex:0 0 auto;padding:8px 22px;border:1px solid #3c424d;border-radius:999px;background:transparent;color:#8ab4f8;font-size:15px;cursor:pointer;white-space:nowrap}
-.light-btn:disabled,.light-bulb:disabled{opacity:.5}
-.light-msg{font-size:11px;color:#f28b82;text-align:center}
-.music-art{flex:1 1 0;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
-.music-art img{max-width:100%;max-height:100%;border-radius:12px;object-fit:contain}
-.music-art img[hidden]+span{display:block}
-.music-art span{display:none;font-size:56px;color:#4a505b}
-.music-title,.music-artist,.music-state{width:100%;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.music-title{margin-top:10px;font-size:19px;font-weight:700}
-.music-artist{margin-top:3px;font-size:14px;color:#bdc1c6}
-.music-state{margin-top:6px;font-size:11px;color:#80868b}
 </style>
 </head>
 
@@ -1079,23 +1056,6 @@ box-shadow:0 20px 50px rgba(0,0,0,.65),0 0 28px rgba(66,133,244,.45)
 <div class="video-page">
 <div class="video-message" id="videoMessage">映像に接続中…</div>
 <img id="bsVideo" alt="BlueStacksの映像" hidden>
-</div>
-
-<div class="light-page" id="lightPage">
-<div class="light-pane">
-<div class="light-head"><div class="light-room">リビング</div><div class="light-name">照明</div></div>
-<button type="button" class="light-bulb" id="lightBulb" aria-label="照明を切り替える">
-<svg viewBox="0 0 24 24" aria-hidden="true"><path class="glass" d="M8.5 15.5C6.8 14.3 5.5 12.4 5.5 9.5a6.5 6.5 0 0 1 13 0c0 2.9-1.3 4.8-3 6z"/><path class="base" d="M8.5 18.3h7M10 21.3h4"/></svg>
-</button>
-<button type="button" class="light-btn" id="lightBtn">オンにする</button>
-<div class="light-msg" id="lightMsg" role="status"></div>
-</div>
-<div class="music-pane">
-<div class="music-art"><img id="musicArt" alt="ジャケット" hidden><span>&#9835;</span></div>
-<div class="music-title" id="musicTitle">接続中…</div>
-<div class="music-artist" id="musicArtist"></div>
-<div class="music-state" id="musicState"></div>
-</div>
 </div>
 
 </section>
@@ -1274,7 +1234,6 @@ NEWS
 <div class="clock-dots" id="clockDots">
 <button type="button" class="clock-dot is-active" aria-label="時計"></button>
 <button type="button" class="clock-dot" aria-label="映像"></button>
-<button type="button" class="clock-dot" aria-label="照明"></button>
 </div>
 
 <div class="web-overlay" id="webOverlay" role="dialog" aria-modal="true" aria-labelledby="webTitle" hidden>
@@ -3990,7 +3949,7 @@ var card=document.getElementById("clockCard"),img=document.getElementById("bsVid
 msg=document.getElementById("videoMessage"),active=false,timer=0;
 function connect(){img.src=VIDEO_URL+"?t="+Date.now();img.hidden=false;}
 function update(){
-var show=card.scrollTop>card.clientHeight/2&&card.scrollTop<card.clientHeight*1.5&&!document.hidden;
+var show=card.scrollTop>card.clientHeight/2&&!document.hidden;
 if(show===active)return;
 active=show;clearTimeout(timer);
 if(show){msg.textContent="映像に接続中…";connect();}
@@ -4357,97 +4316,6 @@ function fetchReader(articleUrl,signal){
 closeButton.addEventListener('click',close);
 box.addEventListener('click',function(e){if(e.target===box)close();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!box.hidden)close();});
-})();
-</script>
-
-<script>
-/* v3: Pythonサーバー経由の照明操作 */
-(function(){
-'use strict';
-var SERVER='http://192.168.68.62:8765';
-var card=document.getElementById('clockCard'),page=document.getElementById('lightPage'),
-btn=document.getElementById('lightBtn'),bulb=document.getElementById('lightBulb'),msg=document.getElementById('lightMsg');
-var on=false,busy=false,shown=false,changed=0;
-function render(){
- page.classList.toggle('is-on',on);
- btn.textContent=on?'オフにする':'オンにする';
- btn.disabled=bulb.disabled=busy;
-}
-function request(path,options){
- options=options||{};
- options.cache='no-store';
- options.mode='cors';
- options.targetAddressSpace='local';
- return fetch(SERVER+path,options).then(function(r){
-  return r.json().catch(function(){return {};}).then(function(j){
-   if(!r.ok||j.success===false)throw new Error(j.error||j.message||('HTTP '+r.status));
-   return j;
-  });
- });
-}
-function refresh(){
- var started=Date.now();
- if(!shown||busy||document.hidden||started-changed<5000)return;
- request('/light/status').then(function(j){
-  if(changed>started||busy)return;
-  var p=j.device&&j.device.powerState;
-  if(p){on=String(p).toLowerCase()==='on';msg.textContent='';render();}
- }).catch(function(e){msg.textContent='状態を取得できないよ ('+e.message+')';});
-}
-function toggle(){
- if(busy)return;
- var next=!on;
- busy=true;changed=Date.now();msg.textContent='';render();
- request('/light/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:next?'On':'Off'})})
- .then(function(){on=next;msg.textContent='';})
- .catch(function(e){msg.textContent='操作できなかったよ ('+e.message+')';})
- .then(function(){busy=false;changed=Date.now();render();});
-}
-function visible(){
- var now=card.scrollTop>card.clientHeight*1.5;
- if(now&&!shown){shown=true;refresh();}
- else if(!now)shown=false;
-}
-btn.addEventListener('click',toggle);
-bulb.addEventListener('click',toggle);
-card.addEventListener('scroll',visible,{passive:true});
-document.addEventListener('visibilitychange',refresh);
-setInterval(refresh,60000);
-})();
-</script>
-
-<script>
-/* v3: Google Homeの再生中の曲 */
-(function(){
-'use strict';
-var card=document.getElementById('clockCard'),art=document.getElementById('musicArt'),
-title=document.getElementById('musicTitle'),artist=document.getElementById('musicArtist'),state=document.getElementById('musicState');
-var busy=false;
-/* 曲サーバー(パソコン)のIP。空なら同じパソコン(localhost) */
-var PC_IP='192.168.68.62';
-var SERVER='http://'+(PC_IP||'localhost')+':8765';
-if(location.protocol==='http:'&&location.port==='8765')SERVER='';
-function set(t,a,st,img){
-title.textContent=t;artist.textContent=a;state.textContent=st;
-if(!img){art.hidden=true;art.removeAttribute('src');}
-else if(art.getAttribute('src')!==img){art.hidden=false;art.src=img;}
-}
-art.addEventListener('error',function(){art.hidden=true;});
-function poll(){
-if(busy||document.hidden||card.scrollTop<=card.clientHeight*1.5)return;
-busy=true;
-fetch(SERVER+'/nowplaying',{cache:'no-store'}).then(function(r){
-if(!r.ok)throw new Error(r.status);
-return r.json();
-}).then(function(d){
-if(d.title||d.playing)set(d.title||'曲名なし',d.artist||'',(d.paused?'一時停止中 / ':'再生中 / ')+d.device,d.image);
-else set('再生していません','',d.devices?'':'Google Homeを探し中…','');
-}).catch(function(){set('曲を取得できません','','曲サーバーを起動してね','');})
-.then(function(){busy=false;});
-}
-card.addEventListener('scroll',poll,{passive:true});
-document.addEventListener('visibilitychange',poll);
-setInterval(poll,3000);
 })();
 </script>
 
