@@ -4361,60 +4361,52 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!box.hidden
 </script>
 
 <script>
-/* v2: SinricProの照明操作 */
+/* v3: Pythonサーバー経由の照明操作 */
 (function(){
 'use strict';
-var API_KEY='d5facb6b-968c-4b74-9046-7a9447f97238';
-var URL_DEV='https://api.sinric.pro/api/v1/devices/6acae05d1a22f0aaee63c5d0';
+var SERVER='http://192.168.68.62:8765';
 var card=document.getElementById('clockCard'),page=document.getElementById('lightPage'),
 btn=document.getElementById('lightBtn'),bulb=document.getElementById('lightBulb'),msg=document.getElementById('lightMsg');
 var on=false,busy=false,shown=false,changed=0;
-
 function render(){
-page.classList.toggle('is-on',on);
-btn.textContent=on?'オフにする':'オンにする';
-btn.disabled=bulb.disabled=busy;
+ page.classList.toggle('is-on',on);
+ btn.textContent=on?'オフにする':'オンにする';
+ btn.disabled=bulb.disabled=busy;
 }
-function api(url,opt){
-opt=opt||{};
-opt.headers=Object.assign({'X-SINRIC-API-KEY':API_KEY},opt.headers||{});
-opt.cache='no-store';
-return fetch(url,opt).then(function(r){
-if(!r.ok)throw new Error('HTTP '+r.status);
-return r.json();
-}).then(function(j){
-if(!j.success)throw new Error(j.message||'失敗');
-return j;
-});
+function request(path,options){
+ options=options||{};
+ options.cache='no-store';
+ options.mode='cors';
+ options.targetAddressSpace='local';
+ return fetch(SERVER+path,options).then(function(r){
+  return r.json().catch(function(){return {};}).then(function(j){
+   if(!r.ok||j.success===false)throw new Error(j.error||j.message||('HTTP '+r.status));
+   return j;
+  });
+ });
 }
 function refresh(){
-var started=Date.now();
-if(!API_KEY||!shown||busy||document.hidden||started-changed<5000)return;
-api(URL_DEV).then(function(j){
-if(changed>started||busy)return;
-var p=j.device&&j.device.powerState;
-if(p){on=String(p).toLowerCase()==='on';msg.textContent='';render();}
-}).catch(function(e){msg.textContent='状態を取得できないよ ('+e.message+')';});
+ var started=Date.now();
+ if(!shown||busy||document.hidden||started-changed<5000)return;
+ request('/light/status').then(function(j){
+  if(changed>started||busy)return;
+  var p=j.device&&j.device.powerState;
+  if(p){on=String(p).toLowerCase()==='on';msg.textContent='';render();}
+ }).catch(function(e){msg.textContent='状態を取得できないよ ('+e.message+')';});
 }
 function toggle(){
-if(busy)return;
-if(!API_KEY){
-API_KEY=(prompt('SinricProのAPIキーを貼り付けてね')||'').trim();
-if(!API_KEY)return;
-try{localStorage.setItem('sinricKey',API_KEY);}catch(e){}
-}
-var next=!on;
-busy=true;changed=Date.now();msg.textContent='';render();
-api(URL_DEV+'/action',{method:'POST',headers:{'Content-Type':'application/json'},
-body:JSON.stringify({type:'request',action:'setPowerState',value:JSON.stringify({state:next?'On':'Off'})})})
-.then(function(){on=next;})
-.catch(function(e){msg.textContent='操作できなかったよ ('+e.message+')';})
-.then(function(){busy=false;changed=Date.now();render();});
+ if(busy)return;
+ var next=!on;
+ busy=true;changed=Date.now();msg.textContent='';render();
+ request('/light/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({state:next?'On':'Off'})})
+ .then(function(){on=next;msg.textContent='';})
+ .catch(function(e){msg.textContent='操作できなかったよ ('+e.message+')';})
+ .then(function(){busy=false;changed=Date.now();render();});
 }
 function visible(){
-var now=card.scrollTop>card.clientHeight*1.5;
-if(now&&!shown){shown=true;refresh();}
-else if(!now)shown=false;
+ var now=card.scrollTop>card.clientHeight*1.5;
+ if(now&&!shown){shown=true;refresh();}
+ else if(!now)shown=false;
 }
 btn.addEventListener('click',toggle);
 bulb.addEventListener('click',toggle);
@@ -4432,7 +4424,7 @@ var card=document.getElementById('clockCard'),art=document.getElementById('music
 title=document.getElementById('musicTitle'),artist=document.getElementById('musicArtist'),state=document.getElementById('musicState');
 var busy=false;
 /* 曲サーバー(パソコン)のIP。空なら同じパソコン(localhost) */
-var PC_IP='';
+var PC_IP='192.168.68.62';
 var SERVER='http://'+(PC_IP||'localhost')+':8765';
 if(location.protocol==='http:'&&location.port==='8765')SERVER='';
 function set(t,a,st,img){
